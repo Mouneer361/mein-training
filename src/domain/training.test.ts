@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  dauerMinuten, eintragFuer, endeZeitpunkt, istErledigt, naechsterSatz, naechsterTag, pauseNachSatz, satzText, tagUebungen, uebungAmOrt,
+  dauerMinuten, eintragFuer, endeZeitpunkt, istErledigt, naechsterSatz, naechsterTag, satzRunde, satzText, tagUebungen, uebungAmOrt,
   wochenStart, zahlLesen,
 } from './training';
 import { leichter, naechsterVorschlag, schwerer } from './progression';
@@ -57,10 +57,10 @@ describe('Trainingsablauf', () => {
 
   it('Pause: keine zwischen links und rechts, kurze nach dem Aufwärmen', () => {
     const e = u({ einseitig: true });
-    expect(pauseNachSatz(e, tu, [], s(20, 8, 'links'))).toBe(0);
-    expect(pauseNachSatz(e, tu, [s(20, 8, 'links')], s(20, 8, 'rechts'))).toBe(120);
-    expect(pauseNachSatz(u(), tu, [], s(20, 8, undefined, true))).toBe(60);
-    expect(pauseNachSatz(u(), tu, [], s(60, 8))).toBe(120);
+    expect(satzRunde(e, [s(20, 8, 'links')])).toBe(0);
+    expect(satzRunde(e, [s(20, 8, 'links'), s(20, 8, 'rechts')])).toBe(1);
+    expect(satzRunde(e, [s(20, 8, 'links', true), s(20, 8, 'links')])).toBe(1);
+    expect(satzRunde(u(), [s(60, 8), s(60, 8)])).toBe(2);
   });
 
   it('erkennt fertige Übungen', () => {

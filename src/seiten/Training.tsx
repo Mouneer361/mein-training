@@ -7,7 +7,7 @@ import {
 } from '../db/training';
 import { pauseFuer, uhrzeit } from '../domain/pausen';
 import { naechsterVorschlag, zielText } from '../domain/progression';
-import { dauerMinuten, istErledigt, naechsterSatz, noetigeSaetze, pauseNachSatz, satzText, uebungAmOrt } from '../domain/training';
+import { dauerMinuten, istErledigt, naechsterSatz, noetigeSaetze, satzRunde, satzText, uebungAmOrt } from '../domain/training';
 import type { Satz, Training, TrainingUebung, Uebung } from '../domain/types';
 import { useZurueckTaste } from '../geraet/hooks';
 import { tonVorbereiten } from '../geraet/signal';
@@ -58,13 +58,12 @@ export function TrainingSeite({ training }: { training: Training }) {
     }
   }
 
-  async function speichern(tu: TrainingUebung, u: Uebung, satz: NeuerSatz) {
+  async function speichern(u: Uebung, satz: NeuerSatz) {
     // Doppeltipp-Schutz: Der Knopf sitzt nach dem Speichern an derselben Stelle.
     if (Date.now() - letzterTipp.current < 700) return;
     letzterTipp.current = Date.now();
     tonVorbereiten();
-    const vorher = heuteVon(u.id);
-    const ok = await versuchen(() => satzSpeichern(db, id, u.id, satz, pauseNachSatz(u, tu, vorher, satz)));
+    const ok = await versuchen(() => satzSpeichern(db, id, u.id, satz));
     if (ok) setOffen(u.id);
   }
 
@@ -106,8 +105,9 @@ export function TrainingSeite({ training }: { training: Training }) {
                 u={u}
                 heute={heute}
                 letzte={frueher.get(u.id) ?? []}
-                onSpeichern={(s) => void speichern(tu, u, s)}
-                onPause={() => void versuchen(() => pauseStarten(db, id, tu.pauseSek))}
+                onSpeichern={(s) => void speichern(u, s)}
+                pauseLief={training.satzFertig?.uebungId === u.id && training.satzFertig.runde === satzRunde(u, heute)}
+                onPause={(sek) => void versuchen(() => pauseStarten(db, id, sek, u.id, satzRunde(u, heute)))}
                 fertig={erledigt(tu)}
                 naechste={naechste?.name}
                 onWeiter={() => (naechste ? setOffen(naechste.id) : setBeenden(true))}
@@ -158,7 +158,9 @@ function UebungOffen(p: {
   heute: Satz[];
   letzte: Satz[];
   onSpeichern: (s: NeuerSatz) => void;
-  onPause: () => void;
+  /** Die Pause für den noch nicht eingetragenen Satz ist schon gestartet. */
+  pauseLief: boolean;
+  onPause: (sek: number) => void;
   fertig: boolean;
   naechste?: string;
   onWeiter: () => void;
@@ -196,7 +198,7 @@ function UebungOffen(p: {
           uebung={u}
           start={vorgabe}
           knopf="Satz speichern"
-          pause={{ nach: (s) => pauseNachSatz(u, tu, heute, s), sek: tu.pauseSek, onStart: p.onPause }}
+          pause={{ sek: tu.pauseSek, gestartet: p.pauseLief, onStart: p.onPause }}
           onSpeichern={(s) => {
             setNochEiner(false);
             p.onSpeichern(s);

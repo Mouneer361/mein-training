@@ -85,8 +85,8 @@ interface Props {
   start: { gewichtKg: number | undefined; wdh: number; seite?: Seite; rir?: number; aufwaermen?: boolean };
   knopf: string;
   onSpeichern: (satz: NeuerSatz) => void;
-  /** Im laufenden Training: welche Pause nach dem Satz startet, und Pause ohne Satz. */
-  pause?: { nach: (satz: NeuerSatz) => number; sek: number; onStart: () => void };
+  /** Im laufenden Training: erst die Pause starten, dann den Satz eintragen. */
+  pause?: { sek: number; gestartet: boolean; onStart: (sek: number) => void };
 }
 
 /** Formular für einen Satz. Bei neuen Werten mit neuem `key` einbinden, damit es frisch startet. */
@@ -104,11 +104,18 @@ export function SatzEingabe({ uebung, start, knopf, onSpeichern, pause }: Props)
   const w = zahlLesen(wdh);
   const gueltig = g != null && g <= 1000 && w != null && Number.isInteger(w) && w >= 1 && w <= 3600;
 
-  const danach = pause?.nach({ gewichtKg: g ?? 0, wdh: w ?? 0, aufwaermen, ...(uebung.einseitig && seite ? { seite } : {}) });
-  const zusatz = danach == null ? '' : danach > 0 ? ` + Pause ${uhrzeit(danach)}` : ', dann andere Seite';
+  const pauseSek = pause && (aufwaermen ? Math.min(60, pause.sek) : pause.sek);
 
   return (
     <div>
+      {pause && pauseSek != null && (
+        <div className="knoepfe">
+          <button type="button" className={`knopf${pause.gestartet ? ' zweit klein' : ''}`} onClick={() => pause.onStart(pauseSek)}>
+            {pause.gestartet ? 'Pause neu starten' : `${uebung.einseitig ? 'Beide Seiten' : 'Satz'} fertig → Pause`} {uhrzeit(pauseSek)}
+          </button>
+          {pause.gestartet && <strong>Jetzt eintragen, was du geschafft hast:</strong>}
+        </div>
+      )}
       {uebung.einseitig && (
         <div className="chips" role="group" aria-label="Seite">
           {(['links', 'rechts'] as const).map((s) => (
@@ -140,7 +147,7 @@ export function SatzEingabe({ uebung, start, knopf, onSpeichern, pause }: Props)
         {uebung.art === 'zeit' && <Stoppuhr ziel={start.wdh} onStopp={(s) => setWdh(String(s))} />}
         <button
           type="button"
-          className="knopf"
+          className={`knopf${pause && !pause.gestartet ? ' zweit' : ''}`}
           disabled={!gueltig}
           onClick={() =>
             gueltig &&
@@ -153,11 +160,8 @@ export function SatzEingabe({ uebung, start, knopf, onSpeichern, pause }: Props)
             })
           }
         >
-          {knopf}{zusatz}
+          {knopf}
         </button>
-        {pause && (
-          <button type="button" className="knopf zweit" onClick={pause.onStart}>Nur Pause starten ({uhrzeit(pause.sek)})</button>
-        )}
       </div>
       {!gueltig && <p className="leise">{g == null ? 'Bitte zuerst das Gewicht eintragen.' : 'Bitte ganze Zahlen ab 1 eintragen.'}</p>}
       <p className="leise">Wie viele wären noch gegangen? (freiwillig)</p>

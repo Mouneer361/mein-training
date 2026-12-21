@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { FitnessDB, stammdatenEinspielen } from './db';
 import {
-  fertigeTrainings, laufendesTraining, letzteEinheit, satzSpeichern, trainingBeenden, trainingLoeschen, trainingStarten,
+  fertigeTrainings, laufendesTraining, letzteEinheit, pauseStarten, satzSpeichern, trainingBeenden, trainingLoeschen, trainingStarten,
   trainingWiederOeffnen, uebungHinzufuegen, uebungTauschen,
 } from './training';
 import { UEBUNGEN } from '../data/uebungen';
@@ -40,11 +40,14 @@ describe('Training in der Datenbank', () => {
   it('speichert Sätze sofort, zählt weiter und setzt die Pause', async () => {
     const d = await neueDb();
     const id = await trainingStarten(d, plan, tagA);
-    await satzSpeichern(d, id, 'beinpresse', satz, 120);
-    await satzSpeichern(d, id, 'beinpresse', satz, 0);
+    await satzSpeichern(d, id, 'beinpresse', satz);
+    await satzSpeichern(d, id, 'beinpresse', satz);
     expect((await d.saetze.toArray()).map((s) => s.nr)).toEqual([1, 2]);
     expect((await laufendesTraining(d))!.pause).toBeUndefined();
-    await satzSpeichern(d, id, 'beinpresse', satz, 90);
+    await pauseStarten(d, id, 90, 'beinpresse', 2);
+    const vorher = (await laufendesTraining(d))!.pause;
+    await satzSpeichern(d, id, 'beinpresse', satz);
+    expect((await laufendesTraining(d))!.pause).toEqual(vorher); // Eintragen startet die Pause nicht neu
     expect((await laufendesTraining(d))!.pause!.dauerSek).toBe(90);
     await trainingBeenden(d, id, { beschwerden: '  ', notiz: ' gut ' });
     const t = (await fertigeTrainings(d))[0];

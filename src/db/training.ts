@@ -30,13 +30,12 @@ export async function trainingStarten(d: FitnessDB, plan?: Plan, tag?: PlanTag):
   });
 }
 
-/** Speichert einen Satz sofort und startet dabei die Pause (0 = keine Pause). */
+/** Speichert einen Satz sofort. Eine laufende Pause bleibt unberührt. */
 export async function satzSpeichern(
   d: FitnessDB,
   trainingId: number,
   uebungId: string,
   satz: NeuerSatz,
-  pauseSek = 0,
 ): Promise<void> {
   await d.transaction('rw', d.saetze, d.trainings, async () => {
     const vorher = await d.saetze.where({ uebungId, trainingId }).toArray();
@@ -45,17 +44,15 @@ export async function satzSpeichern(
     const nr = Math.max(0, ...vorher.map((s) => s.nr)) + 1;
     // Nachgetragene Sätze bekommen die Zeit des Trainings, nicht die von heute.
     await d.saetze.add({ ...satz, trainingId, uebungId, nr, zeit: training.ende ?? new Date().toISOString() });
-    if (!training.ende) {
-      await d.trainings.update(trainingId, {
-        pause: pauseSek > 0 ? { bis: Date.now() + pauseSek * 1000, dauerSek: pauseSek } : undefined,
-      });
-    }
   });
 }
 
-/** Startet nur die Pause, ohne einen Satz einzutragen. */
-export async function pauseStarten(d: FitnessDB, id: number, sek: number): Promise<void> {
-  await d.trainings.update(id, { pause: { bis: Date.now() + sek * 1000, dauerSek: sek } });
+/** Satz gemacht: Die Pause startet sofort, eingetragen wird danach. */
+export async function pauseStarten(d: FitnessDB, id: number, sek: number, uebungId: string, runde: number): Promise<void> {
+  await d.trainings.update(id, {
+    pause: { bis: Date.now() + sek * 1000, dauerSek: sek },
+    satzFertig: { uebungId, runde },
+  });
 }
 
 export async function trainingBeenden(

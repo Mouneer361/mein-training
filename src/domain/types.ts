@@ -100,6 +100,8 @@ export interface Training {
   name?: string;
   uebungen?: TrainingUebung[];
   pause?: Pause;
+  /** Satz gemacht und Pause gestartet, aber noch nicht eingetragen (siehe satzRunde). */
+  satzFertig?: { uebungId: string; runde: number };
   /** ISO-Datum mit Uhrzeit des Starts. */
   start: string;
   ende?: string;

@@ -82,14 +82,11 @@ export function naechsterSatz(
   return seite ? { gewichtKg, wdh, seite } : { gewichtKg, wdh };
 }
 
-/** Pause in Sekunden nach einem Satz; 0 = keine (andere Seite ist gleich dran). */
-export function pauseNachSatz(u: Uebung, tu: TrainingUebung, vorher: SatzWerte[], neu: SatzWerte): number {
-  if (neu.aufwaermen) return Math.min(60, tu.pauseSek);
-  if (u.einseitig && neu.seite) {
-    const zahl = (seite: Seite) => [...vorher, neu].filter((s) => !s.aufwaermen && s.seite === seite).length;
-    if (zahl(neu.seite) > zahl(neu.seite === 'links' ? 'rechts' : 'links')) return 0;
-  }
-  return tu.pauseSek;
+/** Wie viele Sätze komplett eingetragen sind; bei einseitigen Übungen gehören links und rechts zusammen. */
+export function satzRunde(u: Pick<Uebung, 'einseitig'>, heute: SatzWerte[]): number {
+  if (!u.einseitig) return heute.length;
+  const zahl = (seite: Seite) => heute.filter((s) => !s.aufwaermen && s.seite === seite).length;
+  return Math.min(zahl('links'), zahl('rechts')) + heute.filter((s) => s.aufwaermen).length;
 }
 
 /** Ende des Trainings. Wer das Beenden vergisst, bekommt kein 14-Stunden-Training. */
