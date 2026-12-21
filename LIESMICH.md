@@ -25,6 +25,7 @@ Git liegt unter `C:\Program Files\Git\cmd\git.exe` (in alten Fenstern noch nicht
 - `src\data\uebungen.ts`, `plaene.ts` – 77 Übungen und 4 Plan-Vorlagen. Neue Einträge kommen beim nächsten Start automatisch dazu; Übungs-IDs nie umbenennen (Sätze verweisen darauf).
 - `src\seiten\` – die Bildschirme. `src\App.tsx` – Menüleiste.
 - `src\teile\` – Bausteine (Satz-Formular, Pausen-Timer, Übungsauswahl). `src\geraet\` – Bildschirm wach halten, Signal, Zurück-Taste, App-Update (lädt nie von selbst neu).
+- `werkzeuge\veroeffentlichen.sh` – testet, baut und stellt die App online (GitHub Pages, Zweig `gh-pages`).
 - `werkzeuge\icons_bauen.py` – erzeugt die App-Symbole.
 - `*.test.ts` – Tests (Rechenlogik, Stammdaten, Datenbank, Sicherung).
 
