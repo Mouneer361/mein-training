@@ -53,6 +53,11 @@ export async function satzSpeichern(
   });
 }
 
+/** Startet nur die Pause, ohne einen Satz einzutragen. */
+export async function pauseStarten(d: FitnessDB, id: number, sek: number): Promise<void> {
+  await d.trainings.update(id, { pause: { bis: Date.now() + sek * 1000, dauerSek: sek } });
+}
+
 export async function trainingBeenden(
   d: FitnessDB,
   id: number,

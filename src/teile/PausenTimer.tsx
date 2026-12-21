@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { db } from '../db/db';
+import { uhrzeit } from '../domain/pausen';
 import type { PausenSignal, Training } from '../domain/types';
 import { signalGeben } from '../geraet/signal';
 
@@ -41,7 +42,7 @@ export function PausenTimer({ training, signal }: { training: Training; signal?:
   }
   return (
     <div className="pause">
-      <strong role="timer">{Math.floor(rest / 60)}:{String(rest % 60).padStart(2, '0')}</strong>
+      <strong role="timer">{uhrzeit(rest)}</strong>
       <button type="button" aria-label="15 Sekunden weniger" onClick={() => verschieben(-15)}>−15</button>
       <button type="button" aria-label="15 Sekunden mehr" onClick={() => verschieben(15)}>+15</button>
       <button type="button" onClick={() => setzen(undefined)}>Überspringen</button>

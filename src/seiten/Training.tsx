@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import {
-  letzteEinheit, satzSpeichern, trainingBeenden, trainingLoeschen, ueberspringen, uebungHinzufuegen, uebungTauschen,
+  letzteEinheit, pauseStarten, satzSpeichern, trainingBeenden, trainingLoeschen, ueberspringen, uebungHinzufuegen, uebungTauschen,
   type NeuerSatz,
 } from '../db/training';
+import { pauseFuer, uhrzeit } from '../domain/pausen';
 import { naechsterVorschlag, zielText } from '../domain/progression';
 import { dauerMinuten, istErledigt, naechsterSatz, noetigeSaetze, pauseNachSatz, satzText, uebungAmOrt } from '../domain/training';
 import type { Satz, Training, TrainingUebung, Uebung } from '../domain/types';
@@ -85,9 +86,10 @@ export function TrainingSeite({ training }: { training: Training }) {
         <p className="leise">Leichter Einstieg: Hör auf, wenn noch etwa 3 Wiederholungen gehen würden.</p>
       )}
 
-      {liste.map((tu) => {
-        const u = nachId.get(tu.uebungId);
+      {liste.map((eintrag) => {
+        const u = nachId.get(eintrag.uebungId);
         if (!u) return null;
+        const tu = { ...eintrag, pauseSek: pauseFuer(u, eintrag) };
         const heute = heuteVon(u.id);
         const arbeit = heute.filter((s) => !s.aufwaermen).length;
         const istAktiv = aktiv === u.id;
@@ -105,6 +107,7 @@ export function TrainingSeite({ training }: { training: Training }) {
                 heute={heute}
                 letzte={frueher.get(u.id) ?? []}
                 onSpeichern={(s) => void speichern(tu, u, s)}
+                onPause={() => void versuchen(() => pauseStarten(db, id, tu.pauseSek))}
                 fertig={erledigt(tu)}
                 naechste={naechste?.name}
                 onWeiter={() => (naechste ? setOffen(naechste.id) : setBeenden(true))}
@@ -155,6 +158,7 @@ function UebungOffen(p: {
   heute: Satz[];
   letzte: Satz[];
   onSpeichern: (s: NeuerSatz) => void;
+  onPause: () => void;
   fertig: boolean;
   naechste?: string;
   onWeiter: () => void;
@@ -176,7 +180,7 @@ function UebungOffen(p: {
   return (
     <>
       <div ref={anker} />
-      <p className="leise">Ziel: {zielText(tu, u)}</p>
+      <p className="leise">Ziel: {zielText(tu, u)} · Pause {uhrzeit(tu.pauseSek)}</p>
       <p className="leise">Letztes Mal: {letzteArbeit.length ? letzteArbeit.map((s) => satzText(s, u)).join(', ') : 'noch nichts'}</p>
       <p className="vorschlag">{naechsterVorschlag(u, tu, letzte).text}</p>
       <SatzListe saetze={heute} uebung={u} />
@@ -192,6 +196,7 @@ function UebungOffen(p: {
           uebung={u}
           start={vorgabe}
           knopf="Satz speichern"
+          pause={{ nach: (s) => pauseNachSatz(u, tu, heute, s), sek: tu.pauseSek, onStart: p.onPause }}
           onSpeichern={(s) => {
             setNochEiner(false);
             p.onSpeichern(s);

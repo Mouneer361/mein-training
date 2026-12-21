@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import type { NeuerSatz } from '../db/training';
 import { leichter, schwerer } from '../domain/progression';
+import { uhrzeit } from '../domain/pausen';
 import { zahlLesen } from '../domain/training';
 import type { Seite, Uebung } from '../domain/types';
 import { signalGeben } from '../geraet/signal';
@@ -84,10 +85,12 @@ interface Props {
   start: { gewichtKg: number | undefined; wdh: number; seite?: Seite; rir?: number; aufwaermen?: boolean };
   knopf: string;
   onSpeichern: (satz: NeuerSatz) => void;
+  /** Im laufenden Training: welche Pause nach dem Satz startet, und Pause ohne Satz. */
+  pause?: { nach: (satz: NeuerSatz) => number; sek: number; onStart: () => void };
 }
 
 /** Formular für einen Satz. Bei neuen Werten mit neuem `key` einbinden, damit es frisch startet. */
-export function SatzEingabe({ uebung, start, knopf, onSpeichern }: Props) {
+export function SatzEingabe({ uebung, start, knopf, onSpeichern, pause }: Props) {
   const [gewicht, setGewicht] = useState(alsText(start.gewichtKg));
   const [wdh, setWdh] = useState(alsText(start.wdh));
   const [seite, setSeite] = useState(start.seite);
@@ -100,6 +103,9 @@ export function SatzEingabe({ uebung, start, knopf, onSpeichern }: Props) {
   const g = mitGewicht ? zahlLesen(gewicht) : 0;
   const w = zahlLesen(wdh);
   const gueltig = g != null && g <= 1000 && w != null && Number.isInteger(w) && w >= 1 && w <= 3600;
+
+  const danach = pause?.nach({ gewichtKg: g ?? 0, wdh: w ?? 0, aufwaermen, ...(uebung.einseitig && seite ? { seite } : {}) });
+  const zusatz = danach == null ? '' : danach > 0 ? ` + Pause ${uhrzeit(danach)}` : ', dann andere Seite';
 
   return (
     <div>
@@ -147,8 +153,11 @@ export function SatzEingabe({ uebung, start, knopf, onSpeichern }: Props) {
             })
           }
         >
-          {knopf}
+          {knopf}{zusatz}
         </button>
+        {pause && (
+          <button type="button" className="knopf zweit" onClick={pause.onStart}>Nur Pause starten ({uhrzeit(pause.sek)})</button>
+        )}
       </div>
       {!gueltig && <p className="leise">{g == null ? 'Bitte zuerst das Gewicht eintragen.' : 'Bitte ganze Zahlen ab 1 eintragen.'}</p>}
       <p className="leise">Wie viele wären noch gegangen? (freiwillig)</p>
