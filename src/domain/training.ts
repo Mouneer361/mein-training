@@ -1,6 +1,6 @@
 // Regeln rund um ein Training – ohne Datenbank und Oberfläche, damit alles testbar ist.
 import { fmtKg, naechsterVorschlag } from './progression';
-import type { Ort, Plan, PlanTag, PlanUebung, Satz, Seite, Training, TrainingUebung, Uebung } from './types';
+import type { Einstellungen, Ort, Plan, PlanTag, PlanUebung, Satz, Seite, Training, TrainingUebung, Uebung } from './types';
 
 /** So viele Trainings zählen als leichter Wiedereinstieg (2 Wochen à 3). */
 export const EINSTIEG_TRAININGS = 6;
@@ -12,7 +12,7 @@ export const HANTEL_ZUHAUSE = { schrittKg: 2.5, maxKg: 24 };
 
 /** Dieselbe Übung kann zu Hause andere Gewichtsstufen haben als im Studio. */
 export function uebungAmOrt(u: Uebung, ort: Ort): Uebung {
-  return ort === 'zuhause' && u.geraet === 'kurzhantel' && u.schrittKg > 0 ? { ...u, ...HANTEL_ZUHAUSE } : u;
+  return ort === 'zuhause' && u.geraet === 'kurzhantel' && u.schrittKg > 0 ? { ...u, ...HANTEL_ZUHAUSE, stufen: undefined } : u;
 }
 
 /** Montag 0 Uhr der Woche (Ortszeit). */
@@ -33,6 +33,12 @@ export function tagUebungen(tag: PlanTag, einstieg: boolean): TrainingUebung[] {
 export function naechsterTag(plan: Plan, letzterTagId?: string): PlanTag | undefined {
   const i = plan.tage.findIndex((t) => t.id === letzterTagId);
   return plan.tage[(i + 1) % plan.tage.length];
+}
+
+/** Der zuletzt ausgelassene Tag zählt wie gemacht, solange danach kein Training des Plans kam. */
+export function letzterTagId(plan: Plan, letztes?: Pick<Training, 'start' | 'planTagId'>, ausgelassen?: Einstellungen['ausgelassen']): string | undefined {
+  if (ausgelassen?.planId === plan.id && ausgelassen.zeit > (letztes?.start ?? '')) return ausgelassen.tagId;
+  return letztes?.planTagId;
 }
 
 export function noetigeSaetze(tu: Pick<PlanUebung, 'saetze'>, u?: Pick<Uebung, 'einseitig'>): number {
@@ -70,11 +76,12 @@ export function naechsterSatz(
   const v = naechsterVorschlag(u, tu, letzteEinheit);
 
   const gewichtKg =
-    zuletztHeute?.gewichtKg ?? (v.grund === 'erstesMal' ? (u.art === 'gewicht' ? undefined : 0) : v.gewichtKg);
+    zuletztHeute?.gewichtKg ?? tu.startKg ?? (v.grund === 'erstesMal' ? (u.art === 'gewicht' ? undefined : 0) : v.gewichtKg);
 
   let wdh = hier.at(-1)?.wdh ?? tu.wdhMin;
   if (v.grund === 'halten') wdh = tu.wdhMax;
-  if (v.grund === 'wdhSteigern') {
+  if (tu.startKg != null) wdh = hier.at(-1)?.wdh ?? tu.wdhMax;
+  else if (v.grund === 'wdhSteigern') {
     const damals = letzteEinheit.filter((s) => !s.aufwaermen && aufSeite(s) && s.gewichtKg === gewichtKg);
     const vergleich = damals[hier.length] ?? damals.at(-1);
     if (vergleich) wdh = Math.min(Math.max(tu.wdhMax, vergleich.wdh), vergleich.wdh + (u.art === 'zeit' ? 5 : 1));

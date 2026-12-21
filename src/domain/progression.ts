@@ -10,17 +10,30 @@ export function e1rm(gewichtKg: number, wdh: number): number {
 /** Gegen Rechenreste wie 7,300000001. Rundet NICHT auf Hantelschritte: 15 kg + 2 kg sind 17 kg. */
 const glatt = (kg: number) => Math.round(kg * 100) / 100;
 
-/** Nächstes Gewicht nach oben. Mit `maxKg` nur Stufen, die es an der Hantel wirklich gibt. */
-export function schwerer(kg: number, u: Pick<Uebung, 'schrittKg' | 'maxKg'>): number {
+type Stufen = Pick<Uebung, 'schrittKg' | 'maxKg' | 'stufen'>;
+
+/** Nächstes Gewicht nach oben. Mit `stufen` oder `maxKg` nur Gewichte, die es wirklich gibt. */
+export function schwerer(kg: number, u: Stufen): number {
+  if (u.stufen?.length) return u.stufen.find((s) => s > kg + 1e-6) ?? Math.max(kg, u.stufen.at(-1)!);
   if (u.maxKg == null) return glatt(kg + u.schrittKg);
   return Math.min(u.maxKg, glatt((Math.floor(kg / u.schrittKg + 1e-6) + 1) * u.schrittKg));
 }
 
 /** Nächstes Gewicht nach unten, nie unter 0. */
-export function leichter(kg: number, u: Pick<Uebung, 'schrittKg' | 'maxKg'>): number {
+export function leichter(kg: number, u: Stufen): number {
+  if (u.stufen?.length) return u.stufen.findLast((s) => s < kg - 1e-6) ?? Math.min(kg, u.stufen[0]);
   if (u.maxKg == null) return glatt(Math.max(0, kg - u.schrittKg));
   return glatt(Math.max(0, (Math.ceil(kg / u.schrittKg - 1e-6) - 1) * u.schrittKg));
 }
+
+/** Größtes vorhandenes Gewicht, das nicht über `kg` liegt. */
+export function aufStufe(kg: number, u: Stufen): number {
+  if (u.stufen?.length) return u.stufen.findLast((s) => s <= kg + 1e-6) ?? 0;
+  return u.schrittKg > 0 ? glatt(Math.floor(kg / u.schrittKg + 1e-6) * u.schrittKg) : glatt(kg);
+}
+
+/** Schwerstes vorhandenes Gewicht, falls bekannt. */
+const hoechstes = (u: Partial<Stufen>) => (u.stufen?.length ? u.stufen.at(-1) : u.maxKg);
 
 /** Zielangabe für die Anzeige, z. B. "2 × 30–45 Sek. je Seite". */
 export function zielText(
@@ -60,7 +73,7 @@ export function arbeitsgewicht(saetze: Pick<Satz, 'gewichtKg'>[]): number {
  * `letzteSaetze` = Arbeitssätze (ohne Aufwärmen) der letzten Einheit dieser Übung.
  */
 export function naechsterVorschlag(
-  uebung: Pick<Uebung, 'schrittKg' | 'art'> & Partial<Pick<Uebung, 'einseitig' | 'maxKg'>>,
+  uebung: Pick<Uebung, 'schrittKg' | 'art'> & Partial<Pick<Uebung, 'einseitig' | 'maxKg' | 'stufen'>>,
   plan: Pick<PlanUebung, 'saetze' | 'wdhMin' | 'wdhMax'>,
   letzteSaetze: Pick<Satz, 'gewichtKg' | 'wdh' | 'aufwaermen'>[],
 ): Vorschlag {
@@ -90,14 +103,14 @@ export function naechsterVorschlag(
   }
 
   if (alleOben) {
-    if (uebung.maxKg != null && gewicht >= uebung.maxKg) {
+    if (gewicht >= (hoechstes(uebung) ?? Infinity)) {
       return { ...basis, gewichtKg: gewicht, grund: 'halten', text: `Schwerste Stufe (${fmtKg(gewicht)} kg) geschafft: langsamer absenken oder mehr als ${plan.wdhMax} ${einheit}` };
     }
     const neu = schwerer(gewicht, uebung);
     if (uebung.art === 'koerpergewicht') {
       return { ...basis, gewichtKg: neu, grund: 'steigern', text: `Alle Sätze geschafft – heute ${fmtKg(neu)} kg Zusatzgewicht oder eine schwerere Variante.` };
     }
-    return { ...basis, gewichtKg: neu, grund: 'steigern', text: `Alle Sätze geschafft – heute ${fmtKg(neu)} kg (+${fmtKg(neu - gewicht)}).` };
+    return { ...basis, gewichtKg: neu, grund: 'steigern', text: `Heute ${fmtKg(neu)} kg (+${fmtKg(neu - gewicht)}), weil du letztes Mal alle Sätze mit ${plan.wdhMax} geschafft hast.` };
   }
   if (gewicht <= 0) {
     return {
@@ -111,9 +124,9 @@ export function naechsterVorschlag(
   }
   if (zuSchwer) {
     const neu = leichter(gewicht, uebung);
-    return { ...basis, gewichtKg: neu, grund: 'leichter', text: `Letztes Mal zu schwer – heute ${fmtKg(neu)} kg und sauber ${plan.wdhMin}+ ${einheit}` };
+    return { ...basis, gewichtKg: neu, grund: 'leichter', text: `Heute ${fmtKg(neu)} kg, weil es letztes Mal weniger als ${plan.wdhMin} ${einheit} waren.` };
   }
-  return { ...basis, gewichtKg: gewicht, grund: 'wdhSteigern', text: `Gleiches Gewicht (${fmtKg(gewicht)} kg), in jedem Satz 1 ${einheit} mehr anpeilen.` };
+  return { ...basis, gewichtKg: gewicht, grund: 'wdhSteigern', text: `Wieder ${fmtKg(gewicht)} kg, pro Satz 1 ${einheit} mehr. Schwerer wird es, wenn alle Sätze ${plan.wdhMax} haben.` };
 }
 
 export function fmtKg(kg: number): string {

@@ -122,6 +122,33 @@ describe('Datenbank', () => {
     expect(await b.uebungen.count()).toBe(UEBUNGEN.length);
   });
 
+  it('Sicherung im alten Format (ohne Laufpad) lässt sich weiter einspielen', async () => {
+    const a = neueDb();
+    await a.koerper.add({ datum: '2026-12-15', gewichtKg: 80.5 });
+    const { laufen: _, ...alt } = (await sicherungErstellen(a)).daten;
+    const b = neueDb();
+    await b.laufen.add({ datum: '2026-12-20', minuten: 10 });
+    await sicherungEinspielen(b, { app: 'fitness-app', version: 1, erstellt: '2026-12-15T10:00:00Z', daten: alt });
+    expect(await b.koerper.count()).toBe(1);
+    expect(await b.laufen.count()).toBe(0);
+    await expect(sicherungEinspielen(b, { app: 'fitness-app', version: 2, erstellt: '', daten: alt })).rejects.toThrow();
+    expect(await b.koerper.count()).toBe(1);
+  });
+
+  it('Update auf Version 3 behält alle Trainings', async () => {
+    const name = `alt-${Math.random()}`;
+    const alt = new Dexie(name);
+    alt.version(2).stores({ uebungen: 'id, hauptmuskel', plaene: 'id', trainings: '++id, start, planTagId', saetze: '++id, trainingId, uebungId, [uebungId+trainingId]', koerper: '++id, &datum', essen: '++id, datum', essenVorlagen: '++id, name', einstellungen: 'id' });
+    await alt.table('trainings').add({ start: '2026-12-21T18:00:00Z', ort: 'studio' });
+    await alt.table('saetze').add({ trainingId: 1, uebungId: 'x', nr: 1, gewichtKg: 40, wdh: 10, aufwaermen: false, zeit: '2026-12-21T18:05:00Z' });
+    alt.close();
+    const neu = new FitnessDB(name);
+    expect(await neu.trainings.count()).toBe(1);
+    expect((await neu.saetze.toArray())[0].gewichtKg).toBe(40);
+    await neu.laufen.add({ datum: '2026-12-22', minuten: 30 });
+    expect(await neu.laufen.count()).toBe(1);
+  });
+
   it('lehnt fremde Dateien ab und lässt Daten unberührt', async () => {
     const d = neueDb();
     await d.koerper.add({ datum: '2026-12-15', gewichtKg: 80.5 });

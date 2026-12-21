@@ -2,17 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import {
-  letzteEinheit, pauseStarten, satzSpeichern, trainingBeenden, trainingLoeschen, ueberspringen, uebungHinzufuegen, uebungTauschen,
+  letzteEinheit, pauseStarten, startGewichtSetzen, satzSpeichern, trainingBeenden, trainingLoeschen, ueberspringen, uebungHinzufuegen, uebungTauschen,
   type NeuerSatz,
 } from '../db/training';
+import { aufwaermSaetze, neuAnlaufen, rekorde } from '../domain/auswertung';
 import { pauseFuer, uhrzeit } from '../domain/pausen';
-import { naechsterVorschlag, zielText } from '../domain/progression';
-import { dauerMinuten, istErledigt, naechsterSatz, noetigeSaetze, satzRunde, satzText, uebungAmOrt } from '../domain/training';
-import type { Satz, Training, TrainingUebung, Uebung } from '../domain/types';
+import { fmtKg, naechsterVorschlag, zielText } from '../domain/progression';
+import { dauerMinuten, istErledigt, naechsterSatz, noetigeSaetze, satzRunde, satzText, uebungAmOrt, zahlLesen } from '../domain/training';
+import type { Ort, Satz, Training, TrainingUebung, Uebung } from '../domain/types';
 import { useZurueckTaste } from '../geraet/hooks';
 import { tonVorbereiten } from '../geraet/signal';
 import { SatzEingabe } from '../teile/SatzEingabe';
 import { SatzListe } from '../teile/SatzListe';
+import { UebungBild } from '../teile/UebungBild';
 import { UebungWahl } from '../teile/UebungWahl';
 
 type Wahl = { art: 'neu' } | { art: 'tausch'; alt: Uebung };
@@ -36,7 +38,12 @@ export function TrainingSeite({ training }: { training: Training }) {
     return new Map(await Promise.all(paare));
   }, [ids, id]);
 
-  if (!uebungen || !saetze || !frueher) return <p className="leise">Lädt …</p>;
+  const alleFrueher = useLiveQuery(async () => {
+    const alle = ids ? await db.saetze.where('uebungId').anyOf(ids.split('|')).toArray() : [];
+    return alle.filter((s) => s.trainingId !== id);
+  }, [ids, id]);
+
+  if (!uebungen || !saetze || !frueher || !alleFrueher) return <p className="leise">Lädt …</p>;
 
   const nachId = new Map(uebungen.map((u) => [u.id, uebungAmOrt(u, training.ort)]));
   const heuteVon = (uebungId: string) => saetze.filter((s) => s.uebungId === uebungId);
@@ -105,6 +112,10 @@ export function TrainingSeite({ training }: { training: Training }) {
                 u={u}
                 heute={heute}
                 letzte={frueher.get(u.id) ?? []}
+                alle={alleFrueher.filter((s) => s.uebungId === u.id)}
+                ort={training.ort}
+                aufwaermen={!einst?.aufwaermAus}
+                onStartKg={(kg) => void versuchen(() => startGewichtSetzen(db, id, u.id, kg))}
                 onSpeichern={(s) => void speichern(u, s)}
                 pauseLief={training.satzFertig?.uebungId === u.id && training.satzFertig.runde === satzRunde(u, heute)}
                 onPause={(sek) => void versuchen(() => pauseStarten(db, id, sek, u.id, satzRunde(u, heute)))}
@@ -157,6 +168,11 @@ function UebungOffen(p: {
   u: Uebung;
   heute: Satz[];
   letzte: Satz[];
+  /** Alle Sätze dieser Übung aus anderen Trainings. */
+  alle: Satz[];
+  ort: Ort;
+  aufwaermen: boolean;
+  onStartKg: (kg: number | undefined) => void;
   onSpeichern: (s: NeuerSatz) => void;
   /** Die Pause für den noch nicht eingetragenen Satz ist schon gestartet. */
   pauseLief: boolean;
@@ -179,13 +195,28 @@ function UebungOffen(p: {
     }
   }, []);
   const letzteArbeit = letzte.filter((s) => !s.aufwaermen);
+  const nochNichts = heute.length === 0 && !tu.uebersprungen;
+  // Im leichten Wiedereinstieg ist Stillstand gewollt.
+  const neuKg = nochNichts && tu.zielRir !== 3 ? neuAnlaufen(u, p.alle) : undefined;
+  const warm = nochNichts && p.aufwaermen ? aufwaermSaetze(u, vorgabe.gewichtKg, tu.pauseSek) : [];
   return (
     <>
       <div ref={anker} />
       <p className="leise">Ziel: {zielText(tu, u)} · Pause {uhrzeit(tu.pauseSek)}</p>
       <p className="leise">Letztes Mal: {letzteArbeit.length ? letzteArbeit.map((s) => satzText(s, u)).join(', ') : 'noch nichts'}</p>
-      <p className="vorschlag">{naechsterVorschlag(u, tu, letzte).text}</p>
-      <SatzListe saetze={heute} uebung={u} />
+      {tu.startKg == null && <p className="vorschlag">{naechsterVorschlag(u, tu, letzte).text}</p>}
+      {neuKg != null && (
+        <div className="tipp">
+          {tu.startKg == null
+            ? <p>Seit 4 Trainings kein Fortschritt. Oft hilft es, mit {fmtKg(neuKg)} kg (etwa 10 % leichter) neu anzulaufen.</p>
+            : <p>Heute leichter mit {fmtKg(tu.startKg)} kg, dafür sauber und mit mehr Wiederholungen.</p>}
+          <button type="button" className="chip" onClick={() => p.onStartKg(tu.startKg == null ? neuKg : undefined)}>
+            {tu.startKg == null ? `Heute ${fmtKg(neuKg)} kg nehmen` : 'Doch wie gewohnt'}
+          </button>
+        </div>
+      )}
+      {warm.length > 0 && <p className="leise">Zum Aufwärmen: {warm.map((s) => `${fmtKg(s.gewichtKg)} kg × ${s.wdh}`).join(', dann ')}</p>}
+      <SatzListe saetze={heute} uebung={u} rekorde={rekorde(u, p.alle, heute)} />
       {p.fertig && !tu.uebersprungen && !nochEiner && (
         <div className="knoepfe">
           <button type="button" className="knopf" onClick={p.onWeiter}>{p.naechste ? `Weiter: ${p.naechste}` : 'Training beenden'}</button>
@@ -211,10 +242,12 @@ function UebungOffen(p: {
       {u.hinweis && (
         <details>
           <summary className="leise">So geht’s ▾</summary>
+          <UebungBild id={u.id} name={u.name} />
           <p>{u.hinweis}</p>
         </details>
       )}
       <GeraeteNotiz u={u} />
+      {u.schrittKg > 0 && !(p.ort === 'zuhause' && u.geraet === 'kurzhantel') && <Gewichtsstufen key={u.id} u={u} />}
       <div className="reihe">
         <button type="button" className="knopf zweit klein" onClick={p.onTauschen}>Tauschen</button>
         <button type="button" className="knopf zweit klein" onClick={p.onUeberspringen}>{tu.uebersprungen ? 'Doch machen' : 'Überspringen'}</button>
@@ -235,6 +268,36 @@ function GeraeteNotiz({ u }: { u: Uebung }) {
       Meine Einstellung (z. B. Sitz 4)
       <input value={text} maxLength={80} autoComplete="off" onChange={(e) => speichern(e.target.value)} />
     </label>
+  );
+}
+
+/** Welche Gewichte es am eigenen Gerät gibt: gleichmäßiger Schritt oder eigene Liste. */
+function Gewichtsstufen({ u }: { u: Uebung }) {
+  const [text, setText] = useState((u.stufen ?? []).map((s) => fmtKg(s)).join(' '));
+  const teile = text.replace(/;/g, ' ').split(/\s+/).filter(Boolean);
+  const zahlen = teile.map((t) => zahlLesen(t.replace(/,$/, '')));
+  const gut = zahlen.every((z) => z != null && z > 0 && z <= 1000) && zahlen.length !== 1;
+  return (
+    <details>
+      <summary className="leise">Gewichte am Gerät: {u.stufen?.length ? `${u.stufen.length} Stufen` : `${fmtKg(u.schrittKg)}-kg-Schritte`} ▾</summary>
+      <label className="feld">
+        Schritt
+        <select className="auswahl" value={u.schrittKg} onChange={(e) => void db.uebungen.update(u.id, { schrittKg: Number(e.target.value) })}>
+          {[...new Set([1, 1.25, 2, 2.5, 5, 7, 10, u.schrittKg])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{fmtKg(s)} kg</option>)}
+        </select>
+      </label>
+      <label className="feld">
+        Oder alle Gewichte mit Leerzeichen (z. B. 7 14 21 28)
+        <input
+          inputMode="text"
+          autoComplete="off"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={() => gut && void db.uebungen.update(u.id, { stufen: zahlen.length ? [...new Set(zahlen as number[])].sort((a, b) => a - b) : undefined })}
+        />
+      </label>
+      {!gut && <p className="warnung">Bitte mindestens 2 Zahlen mit Leerzeichen dazwischen.</p>}
+    </details>
   );
 }
 

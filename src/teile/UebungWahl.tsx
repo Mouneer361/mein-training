@@ -3,6 +3,7 @@ import { GERAETE_NAMEN, MUSKEL_NAMEN } from '../data/namen';
 import { db } from '../db/db';
 import type { Geraet, Muskel, Ort, Uebung, UebungsArt } from '../domain/types';
 import { useZurueckTaste } from '../geraet/hooks';
+import { MiniBild } from './UebungBild';
 
 interface Props {
   titel: string;
@@ -60,7 +61,8 @@ export function UebungWahl({ titel, uebungen, ort, ausser, ersatzFuer, dauerhaft
             {treffer.map((u) => (
               <li key={u.id}>
                 <button type="button" className="aufklapp" onClick={() => onWahl(u, dauerhaft)}>
-                  <span>{u.name}</span>
+                  <MiniBild id={u.id} />
+                  <span className="name">{u.name}</span>
                   <span className="leise">{GERAETE_NAMEN[u.geraet]}</span>
                 </button>
               </li>

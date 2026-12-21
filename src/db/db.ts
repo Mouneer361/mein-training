@@ -3,7 +3,9 @@ import type {
   Einstellungen,
   EssenEintrag,
   EssenVorlage,
+  Foto,
   KoerperEintrag,
+  LaufEintrag,
   Plan,
   Satz,
   Training,
@@ -29,6 +31,8 @@ export class FitnessDB extends Dexie {
   essen!: Table<EssenEintrag, number>;
   essenVorlagen!: Table<EssenVorlage, number>;
   einstellungen!: Table<Einstellungen, string>;
+  laufen!: Table<LaufEintrag, number>;
+  fotos!: Table<Foto, number>;
 
   constructor(name = 'fitness') {
     super(name);
@@ -53,6 +57,8 @@ export class FitnessDB extends Dexie {
         }
       }),
     );
+    // Version 3 (22.12.2026): Laufpad und Fortschrittsfotos.
+    this.version(3).stores({ laufen: '++id, datum', fotos: '++id, datum' });
   }
 }
 

@@ -46,6 +46,8 @@ export interface Uebung {
   schrittKg: number;
   /** Schwerstes vorhandenes Gewicht. Wird nur für die Hanteln zu Hause gesetzt (siehe uebungAmOrt). */
   maxKg?: number;
+  /** Echte Gewichte am eigenen Gerät (aufsteigend). Geht vor `schrittKg`. */
+  stufen?: number[];
   /** Kurzer Ausführungshinweis, 1–2 Sätze. */
   hinweis?: string;
   /** Link zu einem kurzen Video. */
@@ -85,6 +87,8 @@ export interface Plan {
 /** Übung innerhalb eines Trainings: Kopie aus dem Plan, darf im Training geändert werden. */
 export interface TrainingUebung extends PlanUebung {
   uebersprungen?: boolean;
+  /** Heute bewusst mit diesem Gewicht anfangen (leichter neu anlaufen). */
+  startKg?: number;
 }
 
 export interface Pause {
@@ -142,6 +146,21 @@ export interface KoerperEintrag {
   notiz?: string;
 }
 
+/** Laufpad oder Spaziergang, von Hand eingetragen. */
+export interface LaufEintrag {
+  id?: number;
+  datum: string;
+  minuten?: number;
+  schritte?: number;
+}
+
+/** Fortschrittsfoto. Bleibt nur auf dem Gerät und ist nicht in der Sicherung. */
+export interface Foto {
+  id?: number;
+  datum: string;
+  bild: Blob;
+}
+
 export interface EssenEintrag {
   id?: number;
   datum: string;
@@ -154,7 +173,9 @@ export interface EssenEintrag {
 
 export interface EssenVorlage {
   id?: number;
+  /** Mit Menge, z. B. "Magerquark 250 g". Die Werte gelten für diese Portion. */
   name: string;
+  barcode?: string;
   kcal: number;
   eiweissG: number;
   kohlenhydrateG?: number;
@@ -178,6 +199,12 @@ export interface Einstellungen {
   pausenSignal?: PausenSignal;
   /** true = leichter Wiedereinstieg abgeschaltet. */
   einstiegAus?: boolean;
+  /** true = keine Vorschläge für Aufwärmsätze. */
+  aufwaermAus?: boolean;
+  /** true = Kalorienziel anzeigen. Ohne das zählt nur Eiweiß. */
+  kcalAn?: boolean;
+  /** Dieser Plan-Tag wurde ausgelassen, der nächste rückt nach. */
+  ausgelassen?: { planId: string; tagId: string; zeit: string };
   /** ISO-Zeitpunkt der letzten Sicherung. */
   letzteSicherung?: string;
 }

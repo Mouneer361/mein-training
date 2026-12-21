@@ -116,6 +116,13 @@ export async function uebungHinzufuegen(d: FitnessDB, id: number, u: Uebung, pau
   );
 }
 
+/** Anderes Startgewicht nur für dieses Training. */
+export async function startGewichtSetzen(d: FitnessDB, id: number, uebungId: string, startKg: number | undefined): Promise<void> {
+  await d.transaction('rw', d.trainings, () =>
+    listeAendern(d, id, (l) => l.map((x) => (x.uebungId === uebungId ? { ...x, startKg } : x))),
+  );
+}
+
 export async function ueberspringen(d: FitnessDB, id: number, uebungId: string, wert: boolean): Promise<void> {
   await d.transaction('rw', d.trainings, () =>
     listeAendern(d, id, (l) => l.map((x) => (x.uebungId === uebungId ? { ...x, uebersprungen: wert } : x))),

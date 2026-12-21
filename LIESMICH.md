@@ -18,6 +18,9 @@ Git liegt unter `C:\Program Files\Git\cmd\git.exe` (in alten Fenstern noch nicht
 - `src\domain\types.ts` – das Datenmodell (was gespeichert wird).
 - `src\domain\progression.ts` – Gewichtsvorschlag (doppelte Progression), geschätztes Maximalgewicht.
 - `src\domain\training.ts` – Ablaufregeln: Vorbelegung des nächsten Satzes, Pausen, Einstieg, Hantelstufen zu Hause.
+- `src\domain\auswertung.ts` – Sätze pro Muskel, Rekorde, Stillstand, Dauer, Wochenblick.
+- `src\domain\essen.ts` – Portionen, Suche, Open Food Facts lesen, Verbrauch schätzen.
+- `src\domain\bericht.ts` – Wochenbericht als Text, Plan aus JSON prüfen.
 - `src\domain\ernaehrung.ts` – Kalorienbedarf, Nährstoffziele, 7-Tage-Gewichtsschnitt.
 - `src\db\db.ts` – lokale Datenbank (IndexedDB über Dexie). **Bestehende `version(n)` nie ändern**, immer eine neue Version mit `upgrade` ergänzen.
 - `src\db\training.ts` – Training starten, Satz speichern, tauschen, beenden, löschen. Ein Training ohne `ende` läuft gerade.
@@ -29,6 +32,10 @@ Git liegt unter `C:\Program Files\Git\cmd\git.exe` (in alten Fenstern noch nicht
 - `werkzeuge\icons_bauen.py` – erzeugt die App-Symbole.
 - `*.test.ts` – Tests (Rechenlogik, Stammdaten, Datenbank, Sicherung).
 
+## Fremde Inhalte
+
+Bilder (`public\uebungen`, CC BY-SA 4.0), Lebensmittel (`public\daten`, BLS 4.0, CC BY 4.0) und Körperkarte (`src\data\koerper.ts`, Apache-2.0). Die Quellen stehen in den `LIZENZ.txt` und in der App unter „Mehr“. Barcode-Daten kommen live von Open Food Facts (ODbL) und werden nicht mit dem BLS vermischt.
+
 ## Technik
 
-React 19, TypeScript, Vite 8, vite-plugin-pwa (Offline), Dexie (Datenbank), Vitest + fake-indexeddb (Tests). `@mediapipe/tasks-vision` ist für den Form-Check (Phase 4) schon geladen, aber noch nicht eingebaut.
+React 19, TypeScript, Vite 8, vite-plugin-pwa (Offline), Dexie (Datenbank), Vitest + fake-indexeddb (Tests). `@mediapipe/tasks-vision` war für den Form-Check gedacht (zurückgestellt) und ist nicht eingebaut.
