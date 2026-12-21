@@ -30,9 +30,9 @@ export function App() {
   useWachbleiben(!!training);
   return (
     <div className="app">
-      <main className="seite">
+      <main className="seite" key={`${reiter}-${training?.id ?? 0}`}>
         {reiter === 'heute' && daten && (training ? <TrainingSeite key={training.id} training={training} /> : <Heute />)}
-        {reiter === 'verlauf' && <Verlauf />}
+        {reiter === 'verlauf' && <Verlauf onFortsetzen={() => setReiter('heute')} />}
         {reiter === 'fortschritt' && <Platzhalter titel="Fortschritt" text="Diagramme, Rekorde und Körpergewicht (Phase 2)." />}
         {reiter === 'essen' && <Platzhalter titel="Essen" text="Kalorien und Eiweiß pro Tag (Phase 3)." />}
         {reiter === 'mehr' && <Mehr />}

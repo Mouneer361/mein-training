@@ -48,6 +48,8 @@ export interface Uebung {
   maxKg?: number;
   /** Kurzer Ausführungshinweis, 1–2 Sätze. */
   hinweis?: string;
+  /** Eigene Notiz zum Gerät, z. B. "Sitz 4, Lehne 2". */
+  notiz?: string;
   /** Vom Nutzer selbst angelegt. */
   eigene?: boolean;
 }

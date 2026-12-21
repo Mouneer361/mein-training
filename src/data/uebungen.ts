@@ -101,7 +101,7 @@ export const UEBUNGEN: Uebung[] = [
   u('y-heben', 'Y-Heben (Kurzhanteln)', 'schulterblatt', ['schultern', 'ruecken'], 'kurzhantel', SZ, 'gewicht', false, 1,
     'Sehr leicht, vorgebeugt oder bäuchlings: Arme schräg nach oben zum Y heben, Schulterblätter nach unten ziehen.'),
   u('stossen-kabel', 'Stoßen am Kabelzug (Schulterblatt)', 'schulterblatt', ['brust', 'rumpf'], 'kabelzug', S, 'gewicht', true, 2.5,
-    'Arm nach vorn strecken und am Ende die Schulter weit nach vorn schieben, Oberkörper nicht mitdrehen.'),
+    'Mit dem Rücken zum Kabel stehen, einen Arm nach vorn strecken und am Ende die Schulter noch ein Stück weiter vorschieben. Oberkörper dreht nicht mit. Kräftigt den Muskel, der das Schulterblatt festhält.'),
 
   // ---------- Bizeps ----------
   u('bizepscurl-kh', 'Bizepscurl (Kurzhanteln)', 'bizeps', ['unterarme'], 'kurzhantel', SZ, 'gewicht', false, 2,
@@ -173,7 +173,7 @@ export const UEBUNGEN: Uebung[] = [
   u('bird-dog', 'Bird-Dog', 'rumpf', ['gesaess', 'ruecken'], 'koerpergewicht', SZ, 'koerpergewicht', true, 0,
     'Gegenüberliegenden Arm und Bein strecken, Becken bleibt ruhig, Rücken flach.'),
   u('pallof-press', 'Pallof-Press (Kabelzug)', 'rumpf', ['schultern'], 'kabelzug', S, 'gewicht', true, 2.5,
-    'Seitlich zum Kabel stehen, Griff vor der Brust nach vorn drücken und gegen die Drehung halten.'),
+    'Seitlich zum Kabel stehen, Griff mit beiden Händen vor der Brust. Gerade nach vorn drücken, kurz halten, zurück. Der Körper darf sich nicht zum Kabel drehen.'),
   u('dead-bug', 'Dead Bug', 'rumpf', [], 'koerpergewicht', SZ, 'koerpergewicht', false, 0,
     'Unterer Rücken bleibt am Boden, gegenüberliegenden Arm und Bein langsam absenken.'),
   u('farmers-walk-einseitig', 'Koffertragen (einseitiger Farmer\'s Walk)', 'rumpf', ['unterarme', 'schultern'], 'kurzhantel', SZ, 'zeit', true, 2,

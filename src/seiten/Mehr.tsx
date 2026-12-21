@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { EINSTIEG_TRAININGS } from '../domain/training';
 import type { PausenSignal } from '../domain/types';
-import { signalGeben, tonVorbereiten } from '../geraet/signal';
+import { signalGeben, STANDARD_SIGNAL, tonVorbereiten } from '../geraet/signal';
 import { sicherungEinspielen, sicherungErstellen, sicherungsDateiname } from '../db/sicherung';
 
 export function Mehr() {
@@ -63,7 +63,7 @@ export function Mehr() {
           Zeichen am Ende der Pause
           <select
             className="auswahl"
-            value={einst?.pausenSignal ?? 'vibration'}
+            value={einst?.pausenSignal ?? STANDARD_SIGNAL}
             onChange={(e) => {
               const pausenSignal = e.target.value as PausenSignal;
               tonVorbereiten();
@@ -77,6 +77,7 @@ export function Mehr() {
             <option value="aus">Aus</option>
           </select>
         </label>
+        <p className="leise">Der Ton nutzt die Medien-Lautstärke. Für die Vibration muss am Handy das Touch-Feedback an sein.</p>
         <label className="haken">
           <input
             type="checkbox"

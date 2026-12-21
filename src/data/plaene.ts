@@ -25,7 +25,7 @@ export const PLAENE: Plan[] = [
         name: 'Tag A',
         ort: 'studio',
         uebungen: [
-          p('bankdruecken-lh', 3, 6, 10, 150),
+          p('brustpresse-maschine', 3, 6, 10, 150),
           p('latziehen-breit', 3, 8, 12, 120),
           p('beinpresse', 3, 8, 12, 120),
           p('kabel-fliegende', 2, 10, 15, 75),
@@ -40,7 +40,7 @@ export const PLAENE: Plan[] = [
         name: 'Tag B',
         ort: 'studio',
         uebungen: [
-          p('schraegbank-kh', 3, 6, 10, 150),
+          p('brustpresse-schraeg-maschine', 3, 6, 10, 150),
           p('rudern-kabel-sitzend', 4, 8, 12, 120),
           p('rumaenisches-kreuzheben-lh', 3, 6, 10, 150),
           p('dips-vorgebeugt', 2, 8, 12, 90),
@@ -125,7 +125,7 @@ export const PLAENE: Plan[] = [
         name: 'Oberkörper A',
         ort: 'studio',
         uebungen: [
-          p('bankdruecken-lh', 4, 6, 10, 150),
+          p('brustpresse-maschine', 4, 6, 10, 150),
           p('rudern-lh-vorgebeugt', 4, 6, 10, 150),
           p('schulterdruecken-kh', 3, 8, 12, 90),
           p('latziehen-untergriff-eng', 3, 8, 12, 90),
@@ -150,7 +150,7 @@ export const PLAENE: Plan[] = [
         name: 'Oberkörper B',
         ort: 'studio',
         uebungen: [
-          p('schraegbank-kh', 4, 6, 10, 150),
+          p('brustpresse-schraeg-maschine', 4, 6, 10, 150),
           p('latziehen-breit', 4, 8, 12, 120),
           p('seitheben-kh', 3, 10, 15, 60),
           p('rudern-kabel-sitzend', 3, 8, 12, 90),
@@ -182,8 +182,8 @@ export const PLAENE: Plan[] = [
         name: 'Push',
         ort: 'studio',
         uebungen: [
-          p('bankdruecken-lh', 4, 6, 10, 150),
-          p('schraegbank-kh', 3, 8, 12, 120),
+          p('brustpresse-maschine', 4, 6, 10, 150),
+          p('brustpresse-schraeg-maschine', 3, 8, 12, 120),
           p('schulterdruecken-kh', 3, 8, 12, 90),
           p('seitheben-kh', 3, 10, 15, 60),
           p('trizeps-druecken-kabel', 3, 10, 15, 60),

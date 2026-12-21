@@ -4,22 +4,44 @@ import { App } from './App';
 import { db, speicherSichern, stammdatenEinspielen } from './db/db';
 import { UEBUNGEN } from './data/uebungen';
 import { PLAENE } from './data/plaene';
+import { nurEinFenster } from './geraet/einzeln';
 import { updateEinrichten } from './geraet/update';
+import { Fehlerschutz } from './teile/Fehlerschutz';
+import { Hinweis } from './teile/Hinweis';
 import './styles.css';
 
+const wurzel = createRoot(document.getElementById('root')!);
+let abgegeben = false;
+
 updateEinrichten();
+nurEinFenster(() => {
+  abgegeben = true;
+  // Erst die Oberfläche weg, dann die Datenbank zu, sonst melden offene Abfragen Fehler.
+  wurzel.render(<Hinweis titel="In einem anderen Fenster offen" text="Die App läuft gerade in einem anderen Fenster." knopf="Hier weitermachen" />);
+  setTimeout(() => db.close(), 0);
+});
 
 async function start() {
-  const wurzel = createRoot(document.getElementById('root')!);
+  const langsam = setTimeout(() => {
+    if (!abgegeben) {
+      wurzel.render(
+        <Hinweis titel="Einen Moment …" text="Falls es nicht weitergeht: Schließe andere Fenster und Browser-Tabs mit dieser App und lade neu." knopf="Neu laden" />,
+      );
+    }
+  }, 4000);
   try {
     await stammdatenEinspielen(db, UEBUNGEN, PLAENE);
+    if (abgegeben) return;
     void speicherSichern();
     wurzel.render(
       <StrictMode>
-        <App />
+        <Fehlerschutz>
+          <App />
+        </Fehlerschutz>
       </StrictMode>,
     );
   } catch (fehler) {
+    if (abgegeben) return;
     console.error(fehler);
     wurzel.render(
       <div className="seite">
@@ -28,6 +50,8 @@ async function start() {
         <p className="leise">{String(fehler)}</p>
       </div>,
     );
+  } finally {
+    clearTimeout(langsam);
   }
 }
 

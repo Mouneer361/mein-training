@@ -1,5 +1,8 @@
 import type { PausenSignal } from '../domain/types';
 
+/** Beides, weil Android die Vibration von Web-Apps verwirft, wenn das Touch-Feedback aus ist. */
+export const STANDARD_SIGNAL: PausenSignal = 'beides';
+
 let audio: AudioContext | undefined;
 
 /** Browser erlauben Ton erst nach einem Tipp – deshalb beim Speichern eines Satzes aufrufen. */
@@ -12,10 +15,14 @@ export function tonVorbereiten(): void {
   }
 }
 
+// Nach einem Neuladen mitten in der Pause reicht so ein beliebiger Tipp, damit der Ton wieder geht.
+if (typeof window !== 'undefined') window.addEventListener('pointerup', tonVorbereiten);
+
 function ton(): void {
   if (!audio) return;
-  for (const [i, hz] of [660, 880].entries()) {
-    const start = audio.currentTime + i * 0.25;
+  if (audio.state !== 'running') void audio.resume();
+  for (const [i, hz] of [660, 880, 660, 880].entries()) {
+    const start = audio.currentTime + 0.05 + i * 0.25;
     const o = audio.createOscillator();
     const g = audio.createGain();
     o.frequency.value = hz;
@@ -27,7 +34,7 @@ function ton(): void {
   }
 }
 
-export function signalGeben(art: PausenSignal = 'vibration'): void {
+export function signalGeben(art: PausenSignal = STANDARD_SIGNAL): void {
   if (art === 'vibration' || art === 'beides') navigator.vibrate?.([300, 120, 300]);
   if (art === 'ton' || art === 'beides') ton();
 }

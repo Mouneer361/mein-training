@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db/db';
 import type { NeuerSatz } from '../db/training';
 import { leichter, schwerer } from '../domain/progression';
 import { zahlLesen } from '../domain/training';
 import type { Seite, Uebung } from '../domain/types';
+import { signalGeben } from '../geraet/signal';
 
 const alsText = (n: number | undefined) => (n == null ? '' : String(n).replace('.', ','));
 
@@ -33,6 +36,44 @@ function Zahl({ name, wert, setzen, weniger, mehr }: ZahlProps) {
         <button type="button" aria-label={`${name} mehr`} onClick={() => setzen(alsText(mehr(zahl)))}>+</button>
       </div>
     </div>
+  );
+}
+
+/** Zählt die Sekunden mit und trägt sie beim Stoppen ein. Vibriert, wenn das Ziel erreicht ist. */
+function Stoppuhr({ ziel, onStopp }: { ziel: number; onStopp: (sek: number) => void }) {
+  const signal = useLiveQuery(async () => (await db.einstellungen.get('ich'))?.pausenSignal, []);
+  const [start, setStart] = useState<number>();
+  const [sek, setSek] = useState(0);
+  const gemeldet = useRef(false);
+  useEffect(() => {
+    if (start == null) return;
+    const uhr = setInterval(() => {
+      const s = Math.floor((Date.now() - start) / 1000);
+      setSek(s);
+      if (s >= ziel && !gemeldet.current) {
+        gemeldet.current = true;
+        signalGeben(signal);
+      }
+    }, 200);
+    return () => clearInterval(uhr);
+  }, [start, ziel, signal]);
+  return (
+    <button
+      type="button"
+      className={`knopf ${start == null ? 'zweit' : ''}`}
+      onClick={() => {
+        if (start == null) {
+          gemeldet.current = false;
+          setSek(0);
+          setStart(Date.now());
+        } else {
+          setStart(undefined);
+          onStopp(Math.max(1, Math.floor((Date.now() - start) / 1000)));
+        }
+      }}
+    >
+      {start == null ? 'Stoppuhr starten' : `Stopp (${sek} Sek.)`}
+    </button>
   );
 }
 
@@ -90,6 +131,7 @@ export function SatzEingabe({ uebung, start, knopf, onSpeichern }: Props) {
         />
       </div>
       <div className="knoepfe">
+        {uebung.art === 'zeit' && <Stoppuhr ziel={start.wdh} onStopp={(s) => setWdh(String(s))} />}
         <button
           type="button"
           className="knopf"

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { fertigeTrainings, satzSpeichern, trainingLoeschen } from '../db/training';
+import { fertigeTrainings, satzSpeichern, trainingLoeschen, trainingWiederOeffnen } from '../db/training';
 import { dauerMinuten, uebungAmOrt } from '../domain/training';
 import type { Satz, Training, Uebung } from '../domain/types';
 import { useZurueckTaste } from '../geraet/hooks';
@@ -11,7 +11,7 @@ import { SatzListe } from '../teile/SatzListe';
 const tagText = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
 const monatText = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
 
-export function Verlauf() {
+export function Verlauf({ onFortsetzen }: { onFortsetzen: () => void }) {
   const [gewaehlt, setGewaehlt] = useState<number>();
   const daten = useLiveQuery(async () => {
     const trainings = await fertigeTrainings(db);
@@ -24,7 +24,7 @@ export function Verlauf() {
   if (!daten) return <p className="leise">Lädt …</p>;
 
   const training = daten.trainings.find((t) => t.id === gewaehlt);
-  if (training) return <Einzeln training={training} onZu={() => setGewaehlt(undefined)} />;
+  if (training) return <Einzeln training={training} onZu={() => setGewaehlt(undefined)} onFortsetzen={onFortsetzen} />;
 
   return (
     <>
@@ -51,7 +51,7 @@ export function Verlauf() {
   );
 }
 
-function Einzeln({ training, onZu }: { training: Training; onZu: () => void }) {
+function Einzeln({ training, onZu, onFortsetzen }: { training: Training; onZu: () => void; onFortsetzen: () => void }) {
   const id = training.id!;
   useZurueckTaste(onZu);
   const daten = useLiveQuery(async () => {
@@ -79,6 +79,17 @@ function Einzeln({ training, onZu }: { training: Training; onZu: () => void }) {
         <TextFeld name="Notiz" wert={training.notiz} onSpeichern={(notiz) => db.trainings.update(id, { notiz })} />
       </div>
       <div className="knoepfe">
+        {Date.now() - new Date(training.ende!).getTime() < 12 * 3600_000 && (
+          <button
+            type="button"
+            className="knopf zweit"
+            onClick={() =>
+              void trainingWiederOeffnen(db, id).then((ok) => (ok ? onFortsetzen() : alert('Es läuft schon ein anderes Training. Beende zuerst dieses.')))
+            }
+          >
+            Training fortsetzen
+          </button>
+        )}
         <button
           type="button"
           className="knopf gefahr"

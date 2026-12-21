@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FitnessDB, stammdatenEinspielen } from './db';
 import {
   fertigeTrainings, laufendesTraining, letzteEinheit, satzSpeichern, trainingBeenden, trainingLoeschen, trainingStarten,
-  uebungHinzufuegen, uebungTauschen,
+  trainingWiederOeffnen, uebungHinzufuegen, uebungTauschen,
 } from './training';
 import { UEBUNGEN } from '../data/uebungen';
 import { PLAENE } from '../data/plaene';
@@ -68,9 +68,9 @@ describe('Training in der Datenbank', () => {
   it('tauscht Übungen nur heute oder dauerhaft', async () => {
     const d = await neueDb();
     const id = await trainingStarten(d, plan, tagA);
-    await uebungTauschen(d, id, 'bankdruecken-lh', nach('brustpresse-maschine'), false);
-    expect((await laufendesTraining(d))!.uebungen![0].uebungId).toBe('brustpresse-maschine');
-    expect((await d.plaene.get(plan.id))!.tage[0].uebungen[0].uebungId).toBe('bankdruecken-lh');
+    await uebungTauschen(d, id, 'brustpresse-maschine', nach('butterfly-maschine'), false);
+    expect((await laufendesTraining(d))!.uebungen![0].uebungId).toBe('butterfly-maschine');
+    expect((await d.plaene.get(plan.id))!.tage[0].uebungen[0].uebungId).toBe('brustpresse-maschine');
 
     await satzSpeichern(d, id, 'latziehen-breit', satz);
     await uebungTauschen(d, id, 'latziehen-breit', nach('klimmzug'), true);
@@ -78,6 +78,17 @@ describe('Training in der Datenbank', () => {
     expect([l[1].uebungId, l[1].uebersprungen, l[2].uebungId]).toEqual(['latziehen-breit', true, 'klimmzug']);
     const imPlan = (await d.plaene.get(plan.id))!.tage[0].uebungen[1];
     expect([imPlan.uebungId, imPlan.saetze]).toEqual(['klimmzug', 3]);
+  });
+
+  it('öffnet ein beendetes Training wieder, aber nie zwei gleichzeitig', async () => {
+    const d = await neueDb();
+    const id = await trainingStarten(d, plan, tagA);
+    await trainingBeenden(d, id, {});
+    expect(await trainingWiederOeffnen(d, id)).toBe(true);
+    expect((await laufendesTraining(d))!.id).toBe(id);
+    await trainingBeenden(d, id, {});
+    await trainingStarten(d, plan, tagA);
+    expect(await trainingWiederOeffnen(d, id)).toBe(false);
   });
 
   it('fügt Übungen nicht doppelt hinzu und löscht Training samt Sätzen', async () => {

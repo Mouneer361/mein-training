@@ -10,6 +10,11 @@ import type {
   Uebung,
 } from '../domain/types';
 
+const OHNE_BANKDRUECKEN: Record<string, string | undefined> = {
+  'bankdruecken-lh': 'brustpresse-maschine',
+  'schraegbank-kh': 'brustpresse-schraeg-maschine',
+};
+
 /**
  * Lokale Datenbank (IndexedDB) – liegt nur auf dem Gerät.
  * WICHTIG: Bestehende Versionen nie ändern. Für Änderungen eine neue
@@ -37,6 +42,17 @@ export class FitnessDB extends Dexie {
       essenVorlagen: '++id, name',
       einstellungen: 'id',
     });
+    // Version 2 (21.12.2026): Der Nutzer macht kein Bankdrücken, die Pläne nehmen Brustpressen.
+    this.version(2).upgrade((tx) =>
+      tx.table<Plan>('plaene').toCollection().modify((plan) => {
+        for (const tag of plan.tage) {
+          for (const x of tag.uebungen) {
+            const neu = OHNE_BANKDRUECKEN[x.uebungId];
+            if (neu && !tag.uebungen.some((y) => y.uebungId === neu)) x.uebungId = neu;
+          }
+        }
+      }),
+    );
   }
 }
 
@@ -61,6 +77,13 @@ export async function stammdatenEinspielen(
     const vorhandeneUebungen = new Set(await d.uebungen.toCollection().primaryKeys());
     const neueUebungen = uebungen.filter((u) => !vorhandeneUebungen.has(u.id));
     if (neueUebungen.length) await d.uebungen.bulkAdd(neueUebungen);
+    // Verbesserte Ausführungshinweise auch bei schon gespeicherten Übungen übernehmen.
+    const hinweise = new Map(uebungen.map((u) => [u.id, u.hinweis]));
+    await d.uebungen
+      .filter((u) => !u.eigene && hinweise.has(u.id) && hinweise.get(u.id) !== u.hinweis)
+      .modify((u) => {
+        u.hinweis = hinweise.get(u.id);
+      });
 
     const vorhandenePlaene = new Set(await d.plaene.toCollection().primaryKeys());
     const neuePlaene = plaene.filter((p) => !vorhandenePlaene.has(p.id));

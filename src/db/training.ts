@@ -70,6 +70,15 @@ export async function trainingBeenden(
   });
 }
 
+/** Öffnet ein versehentlich beendetes Training wieder. false, wenn gerade ein anderes läuft. */
+export async function trainingWiederOeffnen(d: FitnessDB, id: number): Promise<boolean> {
+  return d.transaction('rw', d.trainings, async () => {
+    if (await laufendesTraining(d)) return false;
+    await d.trainings.update(id, { ende: undefined });
+    return true;
+  });
+}
+
 export async function trainingLoeschen(d: FitnessDB, id: number): Promise<void> {
   await d.transaction('rw', d.saetze, d.trainings, async () => {
     await d.saetze.where('trainingId').equals(id).delete();

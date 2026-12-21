@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
 import { FitnessDB, stammdatenEinspielen } from './db';
 import { sicherungEinspielen, sicherungErstellen, sicherungPruefen, sicherungsDateiname } from './sicherung';
@@ -63,6 +64,34 @@ describe('Datenbank', () => {
     await stammdatenEinspielen(d, UEBUNGEN, PLAENE);
     expect((await d.uebungen.get(UEBUNGEN[0].id))?.name).toBe('Mein Name');
     expect(await d.uebungen.count()).toBe(UEBUNGEN.length + 1);
+  });
+
+  it('stellt alte Pläne auf Brustpressen um und behält Trainings', async () => {
+    const name = `alt-${++nr}`;
+    const alt = new Dexie(name);
+    alt.version(1).stores({
+      uebungen: 'id, hauptmuskel', plaene: 'id', trainings: '++id, start, planTagId',
+      saetze: '++id, trainingId, uebungId, [uebungId+trainingId]', koerper: '++id, &datum', essen: '++id, datum',
+      essenVorlagen: '++id, name', einstellungen: 'id',
+    });
+    const pu = (uebungId: string) => ({ uebungId, saetze: 3, wdhMin: 6, wdhMax: 10, pauseSek: 90 });
+    await alt.table('plaene').add({ id: 'p', name: 'P', tage: [
+      { id: 'a', name: 'A', ort: 'studio', uebungen: [pu('bankdruecken-lh'), pu('beinpresse')] },
+      { id: 'b', name: 'B', ort: 'studio', uebungen: [pu('bankdruecken-lh'), pu('brustpresse-maschine')] },
+    ] });
+    await alt.table('trainings').add({ start: '2026-12-21T10:00:00.000Z', ort: 'studio' });
+    alt.close();
+    const d = new FitnessDB(name);
+    const plan = (await d.plaene.get('p'))!;
+    expect(plan.tage[0].uebungen.map((x) => x.uebungId)).toEqual(['brustpresse-maschine', 'beinpresse']);
+    expect(plan.tage[1].uebungen[0].uebungId).toBe('bankdruecken-lh'); // nie doppelt
+    expect(await d.trainings.count()).toBe(1);
+  });
+
+  it('kein Plan enthält Bankdrücken', () => {
+    const ids = PLAENE.flatMap((p) => p.tage.flatMap((t) => t.uebungen.map((x) => x.uebungId)));
+    expect(ids.filter((x) => /bankdruecken|schraegbank/.test(x))).toEqual([]);
+    for (const t of PLAENE.flatMap((p) => p.tage)) expect(new Set(t.uebungen.map((x) => x.uebungId)).size, t.id).toBe(t.uebungen.length);
   });
 
   it('Sicherung: exportieren und in leere Datenbank zurückspielen', async () => {

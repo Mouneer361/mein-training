@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { besterSatz, e1rm, naechsterVorschlag, zielText } from './progression';
+import { arbeitsgewicht, besterSatz, e1rm, naechsterVorschlag, zielText } from './progression';
 import { gewichtsSchnitt, grundumsatz, naehrziele, tagesbedarf } from './ernaehrung';
 
 const lh = { schrittKg: 2.5, art: 'gewicht' as const };
@@ -53,6 +53,12 @@ describe('Progression', () => {
     const v = naechsterVorschlag(lh, plan, [satz(40, 10, true), satz(60, 10), satz(60, 10), satz(60, 11)]);
     expect(v.grund).toBe('steigern');
     expect(v.gewichtKg).toBe(62.5);
+  });
+
+  it('nimmt nach einem Testlauf das Arbeitsgewicht, nicht den zu schweren Versuch', () => {
+    expect(arbeitsgewicht([satz(30, 10), satz(35, 10), satz(40, 4), satz(35, 9)])).toBe(35);
+    expect(arbeitsgewicht([satz(20, 10), satz(25, 10), satz(30, 10)])).toBe(30);
+    expect(naechsterVorschlag(lh, plan, [satz(30, 10), satz(35, 10), satz(40, 4), satz(35, 9)]).gewichtKg).toBe(35);
   });
 
   it('hält das Gewicht, wenn noch nicht alle Sätze oben sind', () => {

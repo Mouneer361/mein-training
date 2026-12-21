@@ -40,6 +40,17 @@ export interface Vorschlag {
 }
 
 /**
+ * Das Gewicht, mit dem wirklich gearbeitet wurde: das häufigste, bei Gleichstand das zuletzt benutzte.
+ * So zählt nach einem Testlauf 30–35–40–35 kg die 35 und nicht der zu schwere Versuch.
+ */
+export function arbeitsgewicht(saetze: Pick<Satz, 'gewichtKg'>[]): number {
+  const anzahl = new Map<number, number>();
+  for (const s of saetze) anzahl.set(s.gewichtKg, (anzahl.get(s.gewichtKg) ?? 0) + 1);
+  const meiste = Math.max(0, ...anzahl.values());
+  return saetze.findLast((s) => anzahl.get(s.gewichtKg) === meiste)?.gewichtKg ?? 0;
+}
+
+/**
  * Doppelte Progression:
  * - alle Arbeitssätze an der oberen Grenze -> Gewicht um einen Schritt erhöhen
  * - sonst gleiches Gewicht, mehr Wiederholungen
@@ -66,7 +77,7 @@ export function naechsterVorschlag(
     };
   }
 
-  const gewicht = Math.max(...arbeit.map((s) => s.gewichtKg));
+  const gewicht = arbeitsgewicht(arbeit);
   const top = arbeit.filter((s) => s.gewichtKg === gewicht);
   const noetig = plan.saetze * (uebung.einseitig ? 2 : 1);
   const alleOben = top.length >= noetig && top.every((s) => s.wdh >= plan.wdhMax);

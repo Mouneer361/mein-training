@@ -41,6 +41,7 @@ export function TrainingSeite({ training }: { training: Training }) {
   const heuteVon = (uebungId: string) => saetze.filter((s) => s.uebungId === uebungId);
   const erledigt = (tu: TrainingUebung) => istErledigt(tu, nachId.get(tu.uebungId), heuteVon(tu.uebungId));
   const aktiv = offen ?? liste.find((tu) => !erledigt(tu))?.uebungId;
+  const naechste = nachId.get(liste.find((tu) => tu.uebungId !== aktiv && !erledigt(tu))?.uebungId ?? '');
   const anzahlFertig = liste.filter(erledigt).length;
 
   /** Führt eine Änderung aus und zeigt Fehler an, statt sie zu verschlucken. */
@@ -63,8 +64,7 @@ export function TrainingSeite({ training }: { training: Training }) {
     tonVorbereiten();
     const vorher = heuteVon(u.id);
     const ok = await versuchen(() => satzSpeichern(db, id, u.id, satz, pauseNachSatz(u, tu, vorher, satz)));
-    // Ist die Übung fertig, springt die Ansicht zur nächsten offenen.
-    if (ok) setOffen(istErledigt(tu, u, [...vorher, satz]) && !istErledigt(tu, u, vorher) ? undefined : u.id);
+    if (ok) setOffen(u.id);
   }
 
   if (beenden) {
@@ -99,11 +99,15 @@ export function TrainingSeite({ training }: { training: Training }) {
             </button>
             {istAktiv && (
               <UebungOffen
+                key={u.id}
                 tu={tu}
                 u={u}
                 heute={heute}
                 letzte={frueher.get(u.id) ?? []}
                 onSpeichern={(s) => void speichern(tu, u, s)}
+                fertig={erledigt(tu)}
+                naechste={naechste?.name}
+                onWeiter={() => (naechste ? setOffen(naechste.id) : setBeenden(true))}
                 onTauschen={() => setWahl({ art: 'tausch', alt: u })}
                 onUeberspringen={() =>
                   void versuchen(() => ueberspringen(db, id, u.id, !tu.uebersprungen)).then(() => setOffen(tu.uebersprungen ? u.id : undefined))
@@ -151,25 +155,47 @@ function UebungOffen(p: {
   heute: Satz[];
   letzte: Satz[];
   onSpeichern: (s: NeuerSatz) => void;
+  fertig: boolean;
+  naechste?: string;
+  onWeiter: () => void;
   onTauschen: () => void;
   onUeberspringen: () => void;
 }) {
   const { tu, u, heute, letzte } = p;
   const vorgabe = naechsterSatz(u, tu, letzte, heute);
+  const [nochEiner, setNochEiner] = useState(false);
+  const anker = useRef<HTMLDivElement>(null);
+  // Beim Wechsel der Übung klappt die alte zu; ohne das hier stünde man irgendwo in der Liste.
+  useEffect(() => {
+    const karte = anker.current?.closest('section');
+    if (karte && (karte.getBoundingClientRect().top < 0 || karte.getBoundingClientRect().bottom > innerHeight)) {
+      karte.scrollIntoView({ block: 'start' });
+    }
+  }, []);
   const letzteArbeit = letzte.filter((s) => !s.aufwaermen);
   return (
     <>
+      <div ref={anker} />
       <p className="leise">Ziel: {zielText(tu, u)}</p>
       <p className="leise">Letztes Mal: {letzteArbeit.length ? letzteArbeit.map((s) => satzText(s, u)).join(', ') : 'noch nichts'}</p>
       <p className="vorschlag">{naechsterVorschlag(u, tu, letzte).text}</p>
       <SatzListe saetze={heute} uebung={u} />
-      {!tu.uebersprungen && (
+      {p.fertig && !tu.uebersprungen && !nochEiner && (
+        <div className="knoepfe">
+          <button type="button" className="knopf" onClick={p.onWeiter}>{p.naechste ? `Weiter: ${p.naechste}` : 'Training beenden'}</button>
+          <button type="button" className="knopf zweit" onClick={() => setNochEiner(true)}>+ Noch ein Satz</button>
+        </div>
+      )}
+      {!tu.uebersprungen && (!p.fertig || nochEiner) && (
         <SatzEingabe
           key={`${heute.length}-${heute.at(-1)?.id}-${vorgabe.gewichtKg}-${vorgabe.wdh}-${vorgabe.seite}`}
           uebung={u}
           start={vorgabe}
           knopf="Satz speichern"
-          onSpeichern={p.onSpeichern}
+          onSpeichern={(s) => {
+            setNochEiner(false);
+            p.onSpeichern(s);
+          }}
         />
       )}
       {u.hinweis && (
@@ -178,11 +204,27 @@ function UebungOffen(p: {
           <p>{u.hinweis}</p>
         </details>
       )}
+      <GeraeteNotiz u={u} />
       <div className="reihe">
         <button type="button" className="knopf zweit klein" onClick={p.onTauschen}>Tauschen</button>
         <button type="button" className="knopf zweit klein" onClick={p.onUeberspringen}>{tu.uebersprungen ? 'Doch machen' : 'Überspringen'}</button>
       </div>
     </>
+  );
+}
+
+/** Merkt sich Einstellungen am Gerät dauerhaft bei der Übung. */
+function GeraeteNotiz({ u }: { u: Uebung }) {
+  const [text, setText] = useState(u.notiz ?? '');
+  const speichern = (t: string) => {
+    setText(t);
+    void db.uebungen.update(u.id, { notiz: t.trim() || undefined });
+  };
+  return (
+    <label className="feld">
+      Meine Einstellung (z. B. Sitz 4)
+      <input value={text} maxLength={80} autoComplete="off" onChange={(e) => speichern(e.target.value)} />
+    </label>
   );
 }
 
