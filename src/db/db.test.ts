@@ -66,6 +66,16 @@ describe('Datenbank', () => {
     expect(await d.uebungen.count()).toBe(UEBUNGEN.length + 1);
   });
 
+  it('ergänzt Videos bei schon gespeicherten Übungen und behält die Gerätenotiz', async () => {
+    const d = neueDb();
+    await stammdatenEinspielen(d, UEBUNGEN.map(({ video: _, ...u }) => u), PLAENE);
+    await d.uebungen.update('pallof-press', { notiz: 'Höhe 8' });
+    await stammdatenEinspielen(d, UEBUNGEN, PLAENE);
+    const mitVideo = (await d.uebungen.toArray()).filter((u) => u.video).map((u) => u.id);
+    expect(mitVideo.sort()).toEqual(['pallof-press', 'stossen-kabel']);
+    expect((await d.uebungen.get('pallof-press'))?.notiz).toBe('Höhe 8');
+  });
+
   it('stellt alte Pläne auf Brustpressen um und behält Trainings', async () => {
     const name = `alt-${++nr}`;
     const alt = new Dexie(name);

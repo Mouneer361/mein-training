@@ -77,12 +77,17 @@ export async function stammdatenEinspielen(
     const vorhandeneUebungen = new Set(await d.uebungen.toCollection().primaryKeys());
     const neueUebungen = uebungen.filter((u) => !vorhandeneUebungen.has(u.id));
     if (neueUebungen.length) await d.uebungen.bulkAdd(neueUebungen);
-    // Verbesserte Ausführungshinweise auch bei schon gespeicherten Übungen übernehmen.
-    const hinweise = new Map(uebungen.map((u) => [u.id, u.hinweis]));
+    // Neue Hinweise und Videos auch bei schon gespeicherten Übungen übernehmen.
+    const vorlage = new Map(uebungen.map((u) => [u.id, u]));
     await d.uebungen
-      .filter((u) => !u.eigene && hinweise.has(u.id) && hinweise.get(u.id) !== u.hinweis)
+      .filter((u) => {
+        const v = vorlage.get(u.id);
+        return !u.eigene && !!v && (v.hinweis !== u.hinweis || v.video !== u.video);
+      })
       .modify((u) => {
-        u.hinweis = hinweise.get(u.id);
+        const v = vorlage.get(u.id)!;
+        u.hinweis = v.hinweis;
+        u.video = v.video;
       });
 
     const vorhandenePlaene = new Set(await d.plaene.toCollection().primaryKeys());

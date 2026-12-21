@@ -130,6 +130,7 @@ button { touch-action: manipulation; }
 .knopf:disabled { opacity: 0.4; }
 .knopf.klein { min-height: 44px; font-weight: 500; font-size: 0.92rem; border-radius: 12px; }
 .knopf.gefahr { background: transparent; color: #fb9292; border: 1px solid #6b3238; }
+.video { display: flex; align-items: center; justify-content: center; margin: 8px 0; text-decoration: none; }
 .reihe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .reihe > .knopf { flex: 1; }
 

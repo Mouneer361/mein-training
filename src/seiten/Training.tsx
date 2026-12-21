@@ -198,6 +198,9 @@ function UebungOffen(p: {
           }}
         />
       )}
+      {u.video && (
+        <a className="knopf zweit klein video" href={u.video} target="_blank" rel="noreferrer">▶ Video ansehen</a>
+      )}
       {u.hinweis && (
         <details>
           <summary className="leise">So geht’s ▾</summary>
