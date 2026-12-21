@@ -1,0 +1,96 @@
+import 'fake-indexeddb/auto';
+import { describe, expect, it } from 'vitest';
+import { FitnessDB, stammdatenEinspielen } from './db';
+import { sicherungEinspielen, sicherungErstellen, sicherungPruefen, sicherungsDateiname } from './sicherung';
+import { UEBUNGEN } from '../data/uebungen';
+import { PLAENE } from '../data/plaene';
+
+let nr = 0;
+const neueDb = () => new FitnessDB(`test-${++nr}`);
+
+describe('Stammdaten', () => {
+  it('haben eindeutige Übungs-IDs und vollständige Angaben', () => {
+    const ids = UEBUNGEN.map((u) => u.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const u of UEBUNGEN) {
+      expect(u.id).toMatch(/^[a-z0-9-]+$/);
+      expect(u.name.length).toBeGreaterThan(2);
+      expect(u.orte.length).toBeGreaterThan(0);
+      // Zeit-Übungen dürfen ein Gewicht haben (z. B. Koffertragen).
+      expect(u.schrittKg).toBeGreaterThanOrEqual(0);
+    }
+    expect(UEBUNGEN.length).toBeGreaterThanOrEqual(60);
+  });
+
+  it('Pläne verweisen nur auf vorhandene Übungen und passende Orte', () => {
+    const nachId = new Map(UEBUNGEN.map((u) => [u.id, u]));
+    const tagIds = PLAENE.flatMap((p) => p.tage.map((t) => t.id));
+    expect(new Set(tagIds).size).toBe(tagIds.length);
+    for (const p of PLAENE) {
+      for (const t of p.tage) {
+        expect(t.uebungen.length).toBeGreaterThan(0);
+        for (const pu of t.uebungen) {
+          const u = nachId.get(pu.uebungId);
+          expect(u, `${t.id}: ${pu.uebungId}`).toBeDefined();
+          expect(u!.orte, `${t.id}: ${pu.uebungId} am Ort ${t.ort}`).toContain(t.ort);
+          expect(pu.wdhMin).toBeLessThanOrEqual(pu.wdhMax);
+          expect(pu.saetze).toBeGreaterThan(0);
+          expect(/Pro Seite/.test(pu.notiz ?? ''), `${t.id}: ${pu.uebungId} einseitig`).toBe(u!.einseitig);
+        }
+      }
+    }
+  });
+
+  it('Hauptplan: jeder Tag beginnt mit Brust', () => {
+    const nachId = new Map(UEBUNGEN.map((u) => [u.id, u]));
+    const plan = PLAENE.find((p) => p.id === 'gk3-brust');
+    expect(plan).toBeDefined();
+    for (const t of plan!.tage) {
+      expect(nachId.get(t.uebungen[0].uebungId)!.hauptmuskel).toBe('brust');
+    }
+  });
+});
+
+describe('Datenbank', () => {
+  it('spielt Stammdaten ein, ohne Eigenes zu überschreiben', async () => {
+    const d = neueDb();
+    await stammdatenEinspielen(d, UEBUNGEN, PLAENE);
+    expect(await d.uebungen.count()).toBe(UEBUNGEN.length);
+    expect((await d.einstellungen.get('ich'))?.aktiverPlanId).toBe(PLAENE[0].id);
+
+    await d.uebungen.update(UEBUNGEN[0].id, { name: 'Mein Name' });
+    await d.uebungen.add({ ...UEBUNGEN[0], id: 'eigene-1', name: 'Eigene', eigene: true });
+    await stammdatenEinspielen(d, UEBUNGEN, PLAENE);
+    expect((await d.uebungen.get(UEBUNGEN[0].id))?.name).toBe('Mein Name');
+    expect(await d.uebungen.count()).toBe(UEBUNGEN.length + 1);
+  });
+
+  it('Sicherung: exportieren und in leere Datenbank zurückspielen', async () => {
+    const a = neueDb();
+    await stammdatenEinspielen(a, UEBUNGEN, PLAENE);
+    const tid = await a.trainings.add({ start: '2026-12-16T18:00:00.000Z', ort: 'zuhause' });
+    await a.saetze.add({ trainingId: tid, uebungId: UEBUNGEN[0].id, nr: 1, gewichtKg: 60, wdh: 8, aufwaermen: false, zeit: '2026-12-16T18:05:00.000Z' });
+    await a.koerper.add({ datum: '2026-12-15', gewichtKg: 80.5 });
+
+    const s = JSON.parse(JSON.stringify(await sicherungErstellen(a)));
+    expect(sicherungPruefen(s)).toBe(true);
+
+    const b = neueDb();
+    await sicherungEinspielen(b, s);
+    expect(await b.saetze.count()).toBe(1);
+    expect((await b.saetze.toArray())[0].trainingId).toBe(tid);
+    expect((await b.koerper.toArray())[0].gewichtKg).toBe(80.5);
+    expect(await b.uebungen.count()).toBe(UEBUNGEN.length);
+  });
+
+  it('lehnt fremde Dateien ab und lässt Daten unberührt', async () => {
+    const d = neueDb();
+    await d.koerper.add({ datum: '2026-12-15', gewichtKg: 80.5 });
+    await expect(sicherungEinspielen(d, { irgendwas: 1 })).rejects.toThrow();
+    expect(await d.koerper.count()).toBe(1);
+  });
+
+  it('benennt Sicherungen mit Datum', () => {
+    expect(sicherungsDateiname(new Date(2026, 11, 5))).toBe('Training-Sicherung-2026-12-05.json');
+  });
+});
