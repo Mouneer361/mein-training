@@ -234,7 +234,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .bahn.voll b { display: none; }
 
 .bilder { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
-.bilder img { width: 100%; height: auto; background: var(--bg); border-radius: 12px; }
+.bilder > * { width: 100%; height: auto; aspect-ratio: 1; background: var(--bg); border-radius: 12px; }
 .mini { width: 44px; height: 44px; flex-shrink: 0; }
 .aufklapp .name { flex: 1; }
 .fotos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }

@@ -1,5 +1,6 @@
-Übungszeichnungen: "Workout Guide" von Bryl Lim (https://github.com/bryllim/workout-guide),
+bilder.json, Übungszeichnungen: "Workout Guide" von Bryl Lim (https://github.com/bryllim/workout-guide),
 teilweise nach Everkinetic (https://github.com/everkinetic/data).
 Lizenz: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
-Änderungen: Auswahl, Verkleinerung, Umbenennung und Umwandlung von SVG in WebP.
-Diese Bilddateien stehen weiter unter CC BY-SA 4.0.
+Änderungen: Auswahl, Verkleinerung, Umbenennung und Umwandlung von SVG in WebP,
+alle Bilder zusammen in einer Datei.
+Diese Bilder stehen weiter unter CC BY-SA 4.0.

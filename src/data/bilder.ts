@@ -1,4 +1,4 @@
-/** Übungen mit Zeichnung unter public/uebungen (Quelle: LIZENZ.txt dort). Wert = Anzahl der Bilder. */
+/** Übungen mit Zeichnung in public/uebungen/bilder.json (Quelle: LIZENZ.txt dort). Wert = Anzahl der Bilder. */
 export const BILDER: Record<string, number> = {
   'abduktoren-maschine': 2,
   'bankdruecken-eng-lh': 2,
